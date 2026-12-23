@@ -5,5 +5,5 @@ Spellfree is a little app I use to set up a fresh Debian 13 + KDE install exactl
 To grab the latest version and run it:
 
 ```
-curl -sLo spellfree https://github.com/sprinkleInTheAMPM/spellfree/releases/latest/download/spellfree-x86_64-linux && chmod +x spellfree && ./spellfree
+wget -qO spellfree https://github.com/sprinkleInTheAMPM/spellfree/releases/latest/download/spellfree-x86_64-linux && chmod +x spellfree && ./spellfree
 ```
