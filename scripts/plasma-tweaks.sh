@@ -21,10 +21,7 @@ if [[ "${XDG_CURRENT_DESKTOP:-}" != *KDE* ]]; then
   echo "This script is for KDE Plasma (detected: ${XDG_CURRENT_DESKTOP:-unknown})."; exit 1
 fi
 command -v kwriteconfig6 >/dev/null || { echo "kwriteconfig6 not found."; exit 1; }
-if ! command -v sqlite3 >/dev/null; then
-  echo "==> Installing sqlite3 (needed to clear start menu favorites)"
-  sudo apt-get update && sudo apt-get install -y sqlite3
-fi
+command -v sqlite3 >/dev/null || { echo "sqlite3 missing (packages.sh installs it)"; exit 1; }
 
 KW=kwriteconfig6
 

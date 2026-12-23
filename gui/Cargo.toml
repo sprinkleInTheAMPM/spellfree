@@ -1,0 +1,13 @@
+[package]
+name = "spellfree"
+version = "0.1.0"
+edition = "2024"
+description = "Set up a fresh Debian 13 + KDE install and lock it down"
+
+[dependencies]
+eframe = "0.38"
+image = { version = "0.25", default-features = false, features = ["gif", "png"] }
+
+[profile.release]
+strip = true
+lto = "thin"

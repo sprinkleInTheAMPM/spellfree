@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# librewolf-setup.sh — install + usability-first config for LibreWolf on Debian
+# librewolf.sh: run as the desktop user. Usability-first LibreWolf prefs.
 #
 # This DELIBERATELY strips LibreWolf's aggressive active-privacy layer
 # (RFP, letterboxing, clear-on-shutdown) in favor of a browser that just works.
@@ -13,16 +13,8 @@
 
 set -euo pipefail
 
-# ---- 1. install LibreWolf from the official repo --------------------------
-# Skips if already installed. Method: https://librewolf.net/installation/debian/
-if ! command -v librewolf >/dev/null 2>&1; then
-  echo ">> Installing LibreWolf via extrepo…"
-  sudo apt update
-  sudo apt install -y extrepo
-  sudo extrepo enable librewolf
-  sudo apt update
-  sudo apt install -y librewolf
-fi
+[ "$(id -u)" -ne 0 ] || { echo "run as the desktop user" >&2; exit 1; }
+# LibreWolf itself is installed by packages.sh (root).
 
 # ---- 2. the config --------------------------------------------------------
 read -r -d '' OVERRIDES <<'EOF' || true
@@ -48,7 +40,7 @@ defaultPref("librewolf.webgl.prompt",          false);
 defaultPref("webgl.disabled",                  false);
 // defaultPref("webgl.force-enabled",          true);  // uncomment only if a blocklisted GPU still refuses
 
-/** [DRM / STREAMING — ON] Netflix, Spotify, Prime, HBO, Udemy, etc. */
+/** [DRM / STREAMING — ON] DRM video sites (Udemy, courses, etc.) */
 defaultPref("media.eme.enabled",               true);  // master DRM switch
 defaultPref("media.gmp-provider.enabled",      true);  // allow Widevine/OpenH264 to download
 defaultPref("media.gmp-gmpopenh264.enabled",   true);

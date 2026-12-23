@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# 01-grub-lockdown.sh  --  Debian 13 (trixie)
+# grub-lock.sh: root. Debian 13 (trixie)
 #
 # Password-protects the GRUB menu editor ('e') and command line ('c') so kernel
 # parameters cannot be altered at boot, while leaving normal boot unattended.
@@ -8,7 +8,8 @@
 # The password is generated randomly and NEVER displayed. That is deliberate:
 # a GRUB password you know is a root shell you know how to get.
 #
-# Run this FIRST, reboot, verify, and only then run 02-drop-sudo.sh.
+# Verifies the result and rolls back on any problem; drop-sudo.sh refuses to
+# run unless this succeeded.
 
 set -euo pipefail
 
@@ -107,48 +108,28 @@ info "GRUB_DISABLE_RECOVERY=true, GRUB_DISABLE_SUBMENU=y"
 grub-mkconfig -o /boot/grub/grub.cfg
 
 # ---------------------------------------------------------------- 5. verify
+# Any failure here rolls everything back: a GRUB that wants its (unknown)
+# password just to boot would leave the machine unbootable.
 
-grep -q '^set superusers=' /boot/grub/grub.cfg || die "superusers missing from grub.cfg"
-grep -q 'password_pbkdf2'  /boot/grub/grub.cfg || die "password hash missing from grub.cfg"
+rollback() {
+    warn "$1"
+    warn "Rolling back to ${BACKUP}."
+    rm -f /etc/grub.d/01_superusers
+    cp -a "${BACKUP}/grub" /etc/default/grub
+    cp -a "${BACKUP}/10_linux" /etc/grub.d/10_linux
+    grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1
+    die "GRUB lock failed and was undone. Nothing is locked."
+}
 
+grep -q '^set superusers=' /boot/grub/grub.cfg || rollback "superusers missing from grub.cfg"
+grep -q 'password_pbkdf2'  /boot/grub/grub.cfg || rollback "password hash missing from grub.cfg"
+# "UEFI Firmware Settings" only opens the firmware setup; needing the
+# password for it is fine. Everything that boots Debian must be unrestricted.
 LOCKED=$(grep -nE "^[[:space:]]*(menuentry|submenu) " /boot/grub/grub.cfg \
-         | grep -v -- '--unrestricted' || true)
-if [[ -n "${LOCKED}" ]]; then
-    warn "These entries will demand a password to BOOT (you cannot supply one):"
-    printf '%s\n' "${LOCKED}" >&2
-    warn "Usually 30_os-prober (other OSes) or memtest. If your normal Debian"
-    warn "entry is in that list, STOP and restore from ${BACKUP}."
-else
-    info "Every menu entry is --unrestricted. Normal boot needs no password."
-fi
+         | grep -v -- '--unrestricted' | grep -v "'uefi-firmware'" || true)
+[[ -z "${LOCKED}" ]] || rollback "These entries would demand a password to BOOT:
+${LOCKED}"
+grep -qE '^[[:space:]]*menuentry .*--unrestricted' /boot/grub/grub.cfg \
+    || rollback "no bootable menu entry found"
 
-# ------------------------------------------------- 6. keep patches flowing
-
-if command -v unattended-upgrade >/dev/null 2>&1; then
-    cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
-APT::Periodic::Update-Package-Lists "1";
-APT::Periodic::Unattended-Upgrade "1";
-EOF
-    systemctl enable --now unattended-upgrades.service >/dev/null 2>&1 || true
-    systemctl enable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
-    info "unattended-upgrades enabled (security updates continue without you)."
-else
-    warn "unattended-upgrades is NOT installed. Install it NOW, while you still"
-    warn "have sudo:   sudo apt install unattended-upgrades   then re-run this."
-fi
-
-cat <<'EOS'
-
---------------------------------------------------------------------
-PHASE 1 DONE.  Do not run phase 2 yet.
-
-  1. Reboot.
-  2. At the menu, confirm it boots on its own with no prompt.
-  3. Press 'e' and 'c'. Both must ask for a username/password.
-  4. In your firmware setup: set a supervisor/setup password and
-     disable booting from USB/removable media. Without this step,
-     any live USB undoes everything above.
-
-Then run 02-drop-sudo.sh.
---------------------------------------------------------------------
-EOS
+info "GRUB locked. Every entry boots without a password; 'e' and 'c' need one."

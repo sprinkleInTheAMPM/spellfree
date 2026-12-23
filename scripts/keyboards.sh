@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# setup-keyboards.sh
+# keyboards.sh: run as the desktop user.
 #
 # Fresh Debian 13 + KDE Plasma 6 install. Sets up exactly three inputs:
 #
@@ -19,7 +19,6 @@
 #
 # Options:
 #     SESSION=x11|wayland   override session detection
-#     SKIP_INSTALL=1        skip apt
 
 set -euo pipefail
 
@@ -73,27 +72,8 @@ fi
 
 step "Setting up for a $session session"
 
-# =============================================================== packages ===
-
-if [ "${SKIP_INSTALL:-0}" != "1" ]; then
-    step "Installing packages"
-
-    want="fcitx5 fcitx5-mozc"
-    for p in fcitx5-config-qt kde-config-fcitx5 fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 \
-             fcitx5-frontend-qt5 fcitx5-frontend-qt6 fcitx5-modules mozc-utils-gui \
-             fonts-noto-cjk libglib2.0-bin; do
-        if apt-cache show "$p" >/dev/null 2>&1; then
-            want="$want $p"
-        else
-            info "not in your repos, skipping: $p"
-        fi
-    done
-
-    info "sudo password needed for apt"
-    sudo apt-get update
-    # shellcheck disable=SC2086
-    sudo apt-get install -y $want
-fi
+# Packages (fcitx5, fcitx5-mozc, frontends, fonts-noto-cjk) are installed
+# by packages.sh as root; this script never needs sudo.
 
 command -v fcitx5 >/dev/null 2>&1 || die "fcitx5 did not install"
 [ -f /usr/share/fcitx5/inputmethod/mozc.conf ] || warn "fcitx5-mozc missing -- Japanese will not appear"
@@ -217,6 +197,12 @@ if [ "$session" = "wayland" ]; then
         info "KWin will launch fcitx5"
     else
         warn "set System Settings -> Keyboard -> Virtual Keyboard -> Fcitx 5 by hand"
+    fi
+    # Debian's im-config exports GTK_IM_MODULE/QT_IM_MODULE on Wayland too,
+    # which fcitx5 then complains about at every login. KWin already starts
+    # fcitx5, so tell im-config to stay out of it for this user.
+    if command -v im-config >/dev/null 2>&1; then
+        im-config -n none >/dev/null 2>&1 && info "im-config: none (KWin handles fcitx5)" || true
     fi
     # KWin owns the process, so suppress the duplicate autostart copy.
     if [ -f "$SYS_AUTOSTART" ]; then

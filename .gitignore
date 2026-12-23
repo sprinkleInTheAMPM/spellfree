@@ -1,0 +1,4 @@
+# Personal media that must not be committed (e.g. the boot animation source).
+/assets/private/
+# Rust build output
+/gui/target/

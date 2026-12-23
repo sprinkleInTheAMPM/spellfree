@@ -68,3 +68,4 @@ plex.tv
 tubitv.com
 pluto.tv
 plex.tv
+cobalt.tools

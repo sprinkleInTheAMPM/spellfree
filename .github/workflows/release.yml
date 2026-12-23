@@ -1,0 +1,30 @@
+# Push a tag like v0.1.0 to build the binary and attach it to a GitHub release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Build on the same Debian release the tool targets.
+    container: rust:1-trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        working-directory: gui
+        run: cargo test --release
+      - name: Build
+        working-directory: gui
+        run: cargo build --release
+      - name: Package
+        run: |
+          cp gui/target/release/spellfree spellfree-x86_64-linux
+          sha256sum spellfree-x86_64-linux > spellfree-x86_64-linux.sha256
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            spellfree-x86_64-linux
+            spellfree-x86_64-linux.sha256
